@@ -2,18 +2,6 @@
 
 A standalone, browser-based tool for comparing local open-weight language models with cloud AI services and producing a preliminary hardware, software, security, and rollout plan.
 
-## Use the planner
-
-### On GitHub Pages
-
-Open the repository's `index.html` page through GitHub Pages after Pages is enabled for the repository.
-
-1. Open **Settings** in the GitHub repository.
-2. Select **Pages** in the left sidebar.
-3. Under **Build and deployment**, choose **Deploy from a branch**.
-4. Select the `main` branch and `/ (root)` directory.
-5. Save the settings and open the published Pages URL.
-
 ### Locally
 
 Open `index.html` directly in a modern desktop browser. No build process, package installation, or server is required.
