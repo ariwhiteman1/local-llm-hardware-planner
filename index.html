@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local LLM hardware planner</title>
+<meta name="claude:search" content="Opens with a plain-language explainer comparing local open-weight models and cloud AI services, with pros and cons. Then an interactive questionnaire recommends hardware, software and architecture for running open-weight large language models on premises. People answer questions about users, tasks, data sensitivity, budget, IT skills and facilities, and get a live recommendation with memory sizing, costs, a layered architecture diagram, a security checklist and a rollout plan. Like a sizing calculator or buying guide for self-hosted AI.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#bfe3ee,#143846);--bg:light-dark(#fbfbf2,#0d1c24);--card:light-dark(#ffffff,#132a35);--ink:light-dark(#13242e,#e8f1f4);--mute:light-dark(#4a5d68,#a3b8c2);--line:light-dark(#d9dccb,#2a4856);--brown:light-dark(#a8551b,#e39a62);--mag:light-dark(#d6127e,#ff6ab6);--magbg:light-dark(#fde6f2,#3a1229)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0}
+button,select,input{font:inherit;color:inherit}
+a{color:var(--brown)}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+.hd{background:var(--sea);padding:clamp(24px,4vw,44px) max(5vw,16px)}
+.hd .in{max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;gap:16px 40px;align-items:end;justify-content:space-between}
+.hd h1{font-size:clamp(32px,4.6vw,50px);line-height:1.05}
+.hd p{margin:10px 0 0;max-width:60ch;font-size:17px}
+.pre{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pre span{font-size:14px;color:var(--mute);width:100%}
+.pre button,.btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;cursor:pointer;font-weight:600}
+.pre button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.btn.pri{background:var(--mag);border-color:var(--mag);color:#fff}
+button:focus-visible,input:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+</style>
+<header class="hd">
+  <div class="in">
+    <div>
+      <h1>Local LLM hardware planner</h1>
+      <p>Answer five short sets of questions about your people, work, data and resources. The recommendation updates as you go: hardware, models, software and architecture for running open-weight AI on your own equipment.</p>
+    </div>
+    <div class="pre" id="presets">
+      <span>Start from a scenario</span>
+      <button type="button" data-p="pilot" aria-pressed="false">Small team pilot</button>
+      <button type="button" data-p="agency" aria-pressed="true">Health agency, PHI</button>
+      <button type="button" data-p="enterprise">Organization-wide, 24×7</button>
+    </div>
+  </div>
+</header>
+
+<style>
+.intro{max-width:1240px;margin:0 auto;padding:28px max(16px,3vw) 4px}
+.intro h2{font-size:clamp(22px,2.4vw,28px);margin:0 0 10px}
+.intro>p{max-width:75ch;margin:0 0 16px;font-size:17px}
+.vs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.vs>div{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.vs>div.l{border-color:var(--mag)}
+.vs h3{font-size:20px;margin:0 0 4px}
+.vs .def{margin:0 0 10px;color:var(--mute);font-size:15px}
+.vs h4{font-size:14px;margin:12px 0 2px;color:var(--brown)}
+.vs ul{margin:0;padding-left:18px;font-size:15px}
+.vs li{margin:3px 0}
+.diff{margin-top:16px}
+.diff table td:first-child{font-weight:600;white-space:nowrap}
+.fitline{margin:14px 0 0;max-width:80ch;font-size:16px}
+@media(max-width:700px){.vs{grid-template-columns:minmax(0,1fr)}.diff table td:first-child{white-space:normal}}
+</style>
+<section class="intro" aria-labelledby="intro-h">
+  <h2 id="intro-h">Local or cloud: what’s the difference?</h2>
+  <p>A large language model (LLM) is the AI engine behind tools like ChatGPT and Claude. You can rent one as a cloud service, or download an open-weight model and run it on hardware you own. Either way, staff get a similar chat assistant. What differs is where your data goes, who controls the model, and how you pay.</p>
+  <div class="vs">
+    <div class="l">
+      <h3>Local (self-hosted) models</h3>
+      <p class="def">Open-weight models such as Qwen, Gemma, gpt-oss, GLM or DeepSeek, running on your own servers or workstations.</p>
+      <h4>Strengths</h4>
+      <ul>
+        <li>Data never leaves your network, which simplifies PHI, PII and air-gapped work</li>
+        <li>Mostly a fixed cost: usage is unlimited once the hardware is paid for</li>
+        <li>You choose the model, keep it stable, and can fine-tune it on your own data</li>
+        <li>Works offline and isn’t affected by vendor price changes, outages or terms</li>
+      </ul>
+      <h4>Trade-offs</h4>
+      <ul>
+        <li>Large upfront hardware cost, plus the staff time to run, secure and update it</li>
+        <li>The best open models trail the top cloud models on the hardest tasks</li>
+        <li>Capacity is fixed: more users or bigger models mean buying more hardware</li>
+        <li>You build features yourself, such as web search, document connectors and agents</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Cloud (proprietary) models</h3>
+      <p class="def">Subscriptions such as ChatGPT Enterprise, Claude Enterprise, Microsoft 365 Copilot or Google Gemini, run in the vendor’s data centers.</p>
+      <h4>Strengths</h4>
+      <ul>
+        <li>The most capable models, updated continually at no extra effort</li>
+        <li>Quick to start: no hardware, little IT work, polished apps and integrations</li>
+        <li>Scales from five users to fifty thousand overnight</li>
+        <li>Large nonprofit and government discounts are available right now</li>
+      </ul>
+      <h4>Trade-offs</h4>
+      <ul>
+        <li>Data is processed by a third party, so you need contracts, a BAA for PHI, and reviews</li>
+        <li>Ongoing per-user and usage costs that grow as adoption grows, and change at renewal</li>
+        <li>The vendor controls model changes and retirements, terms and pricing</li>
+        <li>Needs internet access, and usage caps can throttle heavy users</li>
+      </ul>
+    </div>
+  </div>
+  <div class="diff scroll">
+    <table class="stack">
+      <thead><tr><th>Question</th><th>Local</th><th>Cloud</th></tr></thead>
+      <tbody>
+        <tr><td>Where does data go?</td><td>Stays on your equipment</td><td>To the vendor, under contract</td></tr>
+        <tr><td>How do you pay?</td><td>Upfront hardware, then power and staff</td><td>Per user per month, often plus usage</td></tr>
+        <tr><td>Model quality</td><td>Very good; a step behind on the hardest work</td><td>State of the art</td></tr>
+        <tr><td>Time to launch</td><td>Weeks to months</td><td>Days</td></tr>
+        <tr><td>Who maintains it?</td><td>Your IT team or a partner</td><td>The vendor</td></tr>
+        <tr><td>Best fit</td><td>Sensitive data, steady heavy use, predictable budgets</td><td>Broad staff rollout, top quality, little IT capacity</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="fitline">Many organizations use both: a local model for sensitive or high-volume work, and a cloud subscription for everything else. The planner below sizes the local option and compares its three-year cost with cloud.</p>
+</section>
+
+<style>
+.wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(16px,3vw,40px);max-width:1240px;margin:0 auto;padding:24px max(16px,3vw) 64px}
+.qs{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.qs{position:static;max-height:none}}
+.steps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.steps button{min-height:40px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;cursor:pointer;font-size:14px}
+.steps button[aria-current=step]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.prog{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-bottom:18px}
+.prog i{display:block;height:100%;background:var(--brown);width:20%;transition:width .3s}
+fieldset{border:0;margin:0;padding:0}
+legend{font-size:24px;font-weight:800;margin-bottom:6px;padding:0}
+.q{padding:14px 0;border-bottom:1px dashed var(--line)}
+.qt{font-weight:600;margin:0 0 4px}
+.qh{margin:0 0 6px;color:var(--mute);font-size:14px}
+.opt{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.opt label{display:flex;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;cursor:pointer;font-size:15px;line-height:1.25}
+.opt input{accent-color:var(--mag);width:18px;height:18px;margin:0;flex:none}
+.opt label:has(input:checked){border-color:var(--mag);background:var(--magbg)}
+.nav{display:flex;justify-content:space-between;gap:8px;margin-top:18px}
+.mark{font-size:13px;color:var(--mute);margin:0 0 10px}
+</style>
+<main class="wrap">
+  <section class="qs" aria-label="Questions">
+    <p class="mark" id="mark">Example answers are loaded. Change any of them.</p>
+    <nav class="steps" id="steps" aria-label="Question sets"></nav>
+    <div class="prog" aria-hidden="true"><i id="bar"></i></div>
+    <form id="f" novalidate></form>
+    <div class="nav">
+      <button type="button" class="btn" id="back">Back</button>
+      <button type="button" class="btn pri" id="next">Next</button>
+    </div>
+  </section>
+
+<style>
+.out h2{font-size:clamp(22px,2.4vw,28px);margin:0 0 12px}
+.blk{margin-top:36px}
+.hero{background:var(--sea);border-radius:16px;padding:clamp(18px,3vw,28px)}
+.hero .lab{font-size:14px;color:var(--mute);margin:0}
+.hero .name{font-size:clamp(26px,3.4vw,38px);font-weight:800;line-height:1.08;color:var(--mag);margin:4px 0 6px}
+.hero .eg{margin:0;font-size:15px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:14px;margin-top:18px}
+.kpi{border-top:1.5px solid var(--ink);padding-top:8px}
+.kpi b{display:block;font-size:clamp(24px,2.6vw,30px);font-weight:800;line-height:1.1}
+.kpi span{font-size:13px;color:var(--mute)}
+.note{background:var(--magbg);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:15px}
+.why{margin:14px 0 0;padding-left:20px}
+.why li{margin:4px 0}
+.layer{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;align-items:center;padding:10px 0;border-top:1.5px dashed var(--brown)}
+.layer:last-child{border-bottom:1.5px dashed var(--brown)}
+.layer>b{font-size:14px;color:var(--brown)}
+.chips span{display:inline-block;padding:6px 10px;border-radius:8px;background:var(--card);border:1px solid var(--line);margin:3px 6px 3px 0;font-size:14px;line-height:1.3}
+.chips span.hw{background:var(--magbg);border-color:var(--mag);font-weight:600}
+.chips span.flow{border:0;background:none;padding:6px 2px;color:var(--mute)}
+@media(max-width:500px){.layer{grid-template-columns:minmax(0,1fr);gap:4px}}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+.opts{display:grid;gap:4px}
+.orow{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:4px 14px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}
+.orow .nm{font-weight:600;font-size:15px;line-height:1.3}
+.orow .st{font-size:13px;color:var(--mute);grid-column:1/-1}
+.orow.rec .nm{color:var(--mag)}
+.orow.bad{opacity:.62}
+.pb{height:12px;border-radius:6px;background:var(--line);position:relative}
+.pb i{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--brown)}
+.orow.rec .pb i{background:var(--mag)}
+.pb+small{font-size:13px;color:var(--mute)}
+.money{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px}
+.chk{list-style:none;padding:0;margin:0;columns:2 280px;column-gap:28px}
+.chk li{break-inside:avoid;padding:6px 0 6px 26px;position:relative}
+.chk li::before{content:"";position:absolute;left:0;top:10px;width:14px;height:14px;border:2px solid var(--brown);border-radius:4px}
+.road{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;counter-reset:s}
+.road div{border-top:4px solid var(--brown);padding-top:10px}
+.road h3{font-size:17px;margin-bottom:4px}
+.road p{margin:0;font-size:15px}
+.road small{color:var(--mute);font-size:13px}
+.foot{font-size:14px;color:var(--mute)}
+.foot ul{padding-left:18px}
+.copy{margin-top:16px}
+.lead{font-size:18px;margin:0 0 12px;max-width:70ch}
+.sub{font-size:18px;margin:22px 0 4px}
+.cbars{display:grid;gap:2px;margin:8px 0 16px}
+.cb{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.cb .nm{line-height:1.3}
+.cb b{font-variant-numeric:tabular-nums}
+.cb.loc .nm,.cb.loc b{color:var(--mag);font-weight:800}
+.cb.loc .pb i{background:var(--mag)}
+@media(max-width:500px){.cb{grid-template-columns:minmax(0,1fr) auto}.cb .pb{grid-column:1/-1;grid-row:2}}
+.yr td,.yr th{font-variant-numeric:tabular-nums}
+.yr tr.loc td{background:var(--magbg)}
+</style>
+  <section class="out" id="out" aria-live="polite"></section>
+</main>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const G=['Organization and data','Users and usage','Workloads','Budget and team','Facilities and operations'];
+const GS=['Organization','Users','Workloads','Budget & team','Facilities'];
+const Q=[
+{id:'sector',g:0,t:'What kind of organization is this for?',h:'This also sets which nonprofit or government cloud pricing applies in the cost comparison.',o:[['ph','Public health agency (state, local or territorial)'],['hc','Healthcare provider'],['gov','Other state, local, tribal or territorial government'],['fed','Federal agency'],['np','Nonprofit or NGO'],['edu','University or research'],['biz','Business'],['solo','Individual or small team']]},
+{id:'data',g:0,t:'What is the most sensitive data the system will touch?',h:'Pick the highest level. This shapes security controls more than hardware size.',o:[['pub','Public information only'],['int','Internal, non-personal'],['pii','Personal data (PII)'],['phi','Protected health information (HIPAA)'],['res','Restricted; must be air-gapped']]},
+{id:'net',g:0,t:'Can the system reach the internet?',o:[['yes','Yes, normally'],['ltd','Only through a proxy or for scheduled updates'],['gap','No, fully air-gapped']]},
+{id:'users',g:1,t:'How many people will use it?',o:[['1','Just me'],['6','2–10'],['30','11–50'],['120','51–200'],['350','201–500'],['1200','501–2,000'],['3000','More than 2,000']]},
+{id:'intensity',g:1,t:'How heavily will a typical person use it?',o:[['0.03','A few times a week'],['0.08','Several times a day'],['0.15','All day (coding, agents, constant use)']]},
+{id:'speed',g:1,t:'How fast must answers appear?',o:[['30','About as fast as ChatGPT'],['15','A few seconds of waiting is fine'],['5','Slow is fine; mostly batch or overnight']]},
+{id:'growth',g:1,t:'Expected growth in use over two years?',o:[['1','About the same'],['2','Roughly double'],['4','Four times or more']]},
+{id:'tasks',g:2,m:1,t:'What will people use it for?',h:'Choose all that apply.',o:[['chat','Chat, drafting and editing'],['rag','Questions over our own documents'],['summ','Summarizing long reports'],['extract','Extracting or coding data from records'],['code','Writing code and queries'],['agent','Agents that use tools'],['vision','Reading images, scans and charts'],['speech','Transcribing audio and meetings'],['batch','Bulk processing of large datasets'],['ft','Fine-tuning a model on our data']]},
+{id:'quality',g:2,t:'How capable must the model be?',o:[['1','Good enough for drafts and simple questions'],['2','Strong; handles nuanced analysis'],['3','Near-frontier; the best open models available']]},
+{id:'ctx',g:2,t:'How much text goes in at once?',o:[['s','A few pages'],['m','A long report (about 50 pages)'],['l','Several reports or a full manual (200+ pages)']]},
+{id:'lang',g:2,t:'Which languages?',o:[['en','Mostly English'],['multi','Several languages']]},
+{id:'budget',g:3,t:'One-time hardware budget?',o:[['5000','Under $5k'],['15000','$5k–15k'],['50000','$15k–50k'],['150000','$50k–150k'],['500000','$150k–500k'],['2000000','Over $500k']]},
+{id:'skill',g:3,t:'Who will run it?',o:[['0','No dedicated IT; non-technical staff'],['1','General IT support (Windows, Microsoft 365)'],['2','Sysadmins comfortable with Linux and Docker'],['3','ML or DevOps engineers (Kubernetes, GPUs)']]},
+{id:'support',g:3,t:'Is a vendor warranty and support contract required?',o:[['req','Required by policy or procurement'],['nice','Nice to have'],['no','Not needed']]},
+{id:'os',g:3,t:'Which operating system must it run?',h:'This is a firm requirement: hardware that can’t run your choice is excluded.',o:[['any','No requirement'],['win','Windows only'],['mac','macOS only'],['linux','Linux']]},
+{id:'site',g:4,t:'Where will the hardware live?',o:[['desk','An office or desk (standard outlet)'],['closet','A server closet or small rack'],['dc','A data center with rack power and cooling']]},
+{id:'uptime',g:4,t:'How reliable must it be?',o:[['best','Best effort'],['biz','Business hours; short outages are OK'],['ha','24×7 with failover']]},
+{id:'integ',g:4,m:1,t:'What must it connect to?',h:'Choose all that apply.',o:[['sso','Single sign-on (Entra ID, Okta)'],['audit','Audit log of prompts and answers'],['api','API for other applications'],['files','SharePoint, Drive or file shares'],['sys','Line-of-business systems (EHR, surveillance, databases)']]}
+];
+const P={
+pilot:{sector:'np',data:'int',net:'yes',users:'6',intensity:'0.08',speed:'15',growth:'2',tasks:['chat','summ','rag'],quality:'2',ctx:'m',lang:'en',budget:'15000',skill:'1',support:'nice',os:'any',site:'desk',uptime:'best',integ:[]},
+agency:{sector:'ph',data:'phi',net:'ltd',users:'120',intensity:'0.08',speed:'30',growth:'2',tasks:['chat','rag','summ','extract'],quality:'2',ctx:'m',lang:'en',budget:'150000',skill:'2',support:'req',os:'any',site:'closet',uptime:'biz',integ:['sso','audit','files']},
+enterprise:{sector:'gov',data:'pii',net:'ltd',users:'1200',intensity:'0.08',speed:'30',growth:'2',tasks:['chat','rag','summ','code','agent','vision'],quality:'3',ctx:'l',lang:'multi',budget:'2000000',skill:'3',support:'req',os:'linux',site:'dc',uptime:'ha',integ:['sso','audit','api','files','sys']}
+};
+const MOD={
+s:{name:'gpt-oss-20b',alt:'Gemma 4 26B-A4B',mem:14,act:2.5,lic:'Apache 2.0',fit:'about 13 GB; runs on a 16 GB GPU',role:'Fast, light reasoning model'},
+m:{name:'Qwen 3.8 27B',alt:'Gemma 4 31B',mem:18,act:15,lic:'Apache 2.0',fit:'about 15–17 GB at 4-bit',role:'Strong single-GPU model for analysis, writing and code'},
+l:{name:'gpt-oss-120b',alt:'',mem:70,act:3.5,lic:'Apache 2.0',fit:'needs an 80 GB GPU or 96–128 GB unified memory',role:'Mid-size reasoning model; fast because only 5.1B of 117B parameters are active'},
+xl:{name:'GLM-5.3',alt:'DeepSeek V4.1 Flash',mem:400,act:15,lic:'MIT-style licences, some with conditions',fit:'about 380–400 GB at 4-bit',role:'Near-frontier open models; need an 8-GPU-class system'}
+};
+const HW=[
+{id:'strix',name:'AMD Strix Halo mini PC, 128 GB',eg:'Framework Desktop, GMKtec EVO-X2, Minisforum MS-S1 Max',price:3500,pt:'$3,449–3,650',mem:96,bw:256,n:1,b:2,kw:.12,kwe:0,site:0,skill:2,os:'any',cuda:0,sup:'consumer',maxU:1,note:'Cheapest way to hold large models; slow, and the AMD software stack needs tuning.'},
+{id:'spark',name:'NVIDIA DGX Spark, 128 GB',eg:'Also sold as ASUS Ascent GX10 (from $3,099) and Acer Veriton GN100',price:4699,pt:'$4,699 list',mem:120,bw:273,n:1,b:4,kw:.24,kwe:0,site:0,skill:1,os:'linux',cuda:1,sup:'oem',maxU:2,note:'Full NVIDIA software in a desk box. Good for pilots and fine-tuning; slow for many users.'},
+{id:'macmax',name:'Apple Mac Studio M5 Max, 128 GB',eg:'Runs Ollama or LM Studio with Apple MLX',price:5399,pt:'$5,399',mem:110,bw:614,n:1,b:3,kw:.1,kwe:0,site:0,skill:0,os:'mac',cuda:0,sup:'oem',maxU:2,note:'Quiet, simple and low power; best for a handful of users.'},
+{id:'ws5090',name:'Workstation with GeForce RTX 5090 (32 GB)',eg:'Card about $4,999 new, plus a tower with a 1,000 W+ power supply',price:8000,pt:'about $8,000 (est.)',mem:28,bw:1792,n:1,b:12,kw:.9,kwe:1,site:0,skill:1,os:'any',cuda:1,sup:'consumer',maxU:4,note:'Very fast for models up to about 30B; consumer card without enterprise support.'},
+{id:'macultra',name:'Apple Mac Studio M5 Ultra, 256 GB',eg:'96 GB model $5,499; 512 GB model reported at about $20,000',price:10799,pt:'$10,799',mem:230,bw:1200,n:1,b:3,kw:.1,kwe:0,site:0,skill:0,os:'mac',cuda:0,sup:'oem',maxU:2,note:'Holds very large models on a desk. Configured units have had long backorders.'},
+{id:'pro1',name:'Workstation with 1× RTX PRO 6000 Blackwell (96 GB)',eg:'Dell Pro Precision, HP Z8 Fury, Lenovo ThinkStation',price:29500,pt:'$27,000–32,000',mem:90,bw:1792,n:1,b:20,kw:1,kwe:1,site:0,skill:1,os:'any',cuda:1,sup:'oem',maxU:4,note:'The sweet spot for a department: one card holds 120B-class models, with OEM support.'},
+{id:'pro2',name:'Workstation with 2× RTX PRO 6000 Max-Q (192 GB)',eg:'Dell Precision 7875, Dell Pro Precision 9 T4, HP Z8 Fury G6i',price:53000,pt:'$47,000–59,000',mem:180,bw:1792,n:2,b:20,kw:1.4,kwe:1,site:1,skill:2,os:'any',cuda:1,sup:'oem',maxU:4,note:'Twice the memory and throughput; best in a closet on its own circuit.'},
+{id:'station',name:'NVIDIA DGX Station GB300 (748 GB coherent memory)',eg:'Deskside system from NVIDIA partners',price:102500,pt:'$95,000–110,000',mem:700,bw:4000,n:1,b:40,kw:null,kwe:0,site:1,skill:2,os:'linux',cuda:1,sup:'oem',maxU:2,note:'Runs frontier-size open models outside a data center. Confirm power needs with the vendor.'},
+{id:'srv4',name:'4U server, 4× RTX PRO 6000 Server Edition (384 GB)',eg:'Dell PowerEdge, HPE ProLiant, Lenovo ThinkSystem, Supermicro',price:169000,pt:'$165,000–173,000',mem:360,bw:1792,n:4,b:20,kw:4.5,kwe:1,site:2,skill:2,os:'linux',cuda:1,sup:'oem',maxU:4,note:'Rack server for organization-wide service; needs data-center power and cooling.'},
+{id:'srv8',name:'4U server, 8× RTX PRO 6000 Server Edition (768 GB)',eg:'Dell PowerEdge, HPE ProLiant, Lenovo ThinkSystem, Supermicro',price:237000,pt:'$100,000–242,000; quotes vary widely',mem:720,bw:1792,n:8,b:20,kw:9.1,kwe:0,site:2,skill:2,os:'linux',cuda:1,sup:'oem',maxU:4,note:'Holds the largest practical open models, or many mid-size ones for thousands of users. Draws 7–9 kW at full load.'},
+{id:'hgx',name:'8× NVIDIA B200 HGX server (1.4 TB HBM)',eg:'Dell, HPE, Lenovo and Supermicro HGX platforms',price:415000,pt:'$360,000–470,000',mem:1400,bw:8000,n:8,b:40,kw:null,kwe:0,site:2,skill:3,os:'linux',cuda:1,sup:'oem',maxU:4,note:'Data-center class for very large user bases and training; needs specialist staff and facilities.'}
+];
+
+const f=$('#f');
+f.innerHTML=G.map((g,i)=>`<fieldset data-g="${i}"${i?' hidden':''}><legend>${g}</legend>${Q.filter(q=>q.g===i).map(q=>`<div class="q"><p class="qt" id="t-${q.id}">${q.t}</p>${q.h?`<p class="qh">${q.h}</p>`:''}<div class="opt" role="${q.m?'group':'radiogroup'}" aria-labelledby="t-${q.id}">${q.o.map(([v,l])=>`<label><input type="${q.m?'checkbox':'radio'}" name="${q.id}" id="${q.id}-${v.replace('.','_')}" value="${v}">${l}</label>`).join('')}</div></div>`).join('')}</fieldset>`).join('');
+$('#steps').innerHTML=GS.map((g,i)=>`<button type="button" data-s="${i}">${g}</button>`).join('');
+
+let step=0;
+function go(i){step=Math.max(0,Math.min(G.length-1,i));
+  f.querySelectorAll('fieldset').forEach(fs=>fs.hidden=+fs.dataset.g!==step);
+  document.querySelectorAll('#steps button').forEach(b=>{if(+b.dataset.s===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current')});
+  $('#bar').style.width=((step+1)/G.length*100)+'%';
+  $('#back').disabled=step===0;
+  $('#next').textContent=step===G.length-1?'See recommendation':'Next';
+  $('.qs').scrollTop=0;
+}
+function read(){const a={};for(const q of Q){const ins=[...f.querySelectorAll(`input[name="${q.id}"]`)];a[q.id]=q.m?ins.filter(x=>x.checked).map(x=>x.value):(ins.find(x=>x.checked)||ins[0]).value}return a}
+function setA(a){for(const q of Q)f.querySelectorAll(`input[name="${q.id}"]`).forEach(x=>{x.checked=q.m?(a[q.id]||[]).includes(x.value):a[q.id]===x.value})}
+
+function evalHw(h,a,m,kv,aux,conc,spd){
+  const single=Math.round(h.bw/m.act*.6*(h.n>1?h.n**.6:1));
+  const cap1=single*((h.b*h.n)**.8);
+  const why=[],soft=[];
+  const siteR={desk:0,closet:1,dc:2}[a.site];
+  if(h.site>siteR)why.push(h.site===2?'Needs a data center':'Needs a server closet or rack');
+  if(a.support==='req'&&h.sup==='consumer')why.push('No enterprise support contract');
+  if((a.os==='win'&&h.os!=='any')||(a.os==='mac'&&h.os!=='mac')||(a.os==='linux'&&h.os==='mac'))why.push(`Doesn’t run ${{win:'Windows',mac:'macOS',linux:'Linux'}[a.os]}`);
+  if(single<spd*.8)why.push('Too slow per user for this model');
+  const minU=a.uptime==='ha'?2:1;let u=0;
+  if(minU>h.maxU)why.push('Cannot be paired for failover');
+  else for(let k=minU;k<=h.maxU;k++){const per=(m.mem+aux+kv*conc/k)*1.15;if(per<=h.mem&&cap1*k>=conc*spd){u=k;break}}
+  if(!u&&minU<=h.maxU&&!why.includes('Too slow per user for this model')){
+    if((m.mem+aux)*1.15>h.mem)why.push('Not enough memory for this model');
+    else if((m.mem+aux+kv*conc/h.maxU)*1.15>h.mem)why.push('Not enough memory for this many users');
+    else why.push(h.maxU>1?`Would need more than ${h.maxU} units`:'Cannot serve this many people at once');
+  }
+  if(a.tasks.includes('ft')&&!h.cuda)soft.push('Fine-tuning limited to small jobs without NVIDIA CUDA');
+  let need=h.skill;if(conc>4&&h.os!=='mac')need=Math.max(need,2);if(u>1)need=Math.max(need,a.uptime==='ha'?3:2);
+  if(+a.skill<need)soft.push('Your team would need training or a support partner');
+  const units=u||minU;const cost=h.price*units;
+  return {h,u:units,cost,single,cap:Math.round(cap1*units),fits:!why.length,why,soft,need,score:cost*(1+.35*soft.length)};
+}
+function size(a,mk,conc,spd){
+  const m={...MOD[mk]};const vis=a.tasks.includes('vision');
+  if(mk==='m'&&vis){m.name='Gemma 4 31B';m.alt='Qwen 3.8 27B';m.fit='about 17 GB at 4-bit';m.role='Strong single-GPU model that also reads images and scans'}
+  const kv={s:.5,m:2,l:6}[a.ctx]*(mk==='s'?.6:mk==='xl'?1.5:1);
+  const aux=((a.tasks.includes('rag')||a.integ.includes('files'))?4:0)+(a.tasks.includes('speech')?6:0)+(vis&&(mk==='s'||mk==='l')?20:0);
+  const opts=HW.map(h=>evalHw(h,a,m,kv,aux,conc,spd));
+  const ok=opts.filter(o=>o.fits).sort((x,y)=>x.score-y.score);
+  const inB=ok.filter(o=>o.cost<=+a.budget);
+  const mem=Math.round((m.mem+aux+kv*conc)*1.15);
+  return {mk,m,mem,kv,aux,conc,spd,opts,ok,inB,pick:inB[0]||null,over:ok.slice().sort((x,y)=>x.cost-y.cost)[0]||null};
+}
+function calc(a){
+  const base=Math.max(1,Math.ceil(+a.users*+a.intensity*+a.growth));
+  const conc=base+(a.tasks.includes('batch')?8:0);
+  const spd=+a.speed;let q=+a.quality;
+  const bump=q===1&&(a.tasks.includes('code')||a.tasks.includes('agent'));if(bump)q=2;
+  const lad={1:['s'],2:['m','s'],3:['xl','l','m']}[q];
+  let first=null;
+  for(let i=0;i<lad.length;i++){const r=size(a,lad[i],conc,spd);r.down=i>0;r.want=lad[0];r.bump=bump;if(!first)first=r;if(r.pick)return r}
+  first.down=false;return first;
+}
+
+function stack(a,r,p){
+  const h=p.h,sk=+a.skill,big=r.conc>4||p.u>1,mac=h.os==='mac',rows=[];
+  const k8s=p.u>2||(a.uptime==='ha'&&sk>=3)||h.id==='hgx';
+  const win=a.os==='win';
+  rows.push(['Operating system',mac?'macOS, FileVault on':win?'Windows 11 Pro for Workstations, BitLocker on, with WSL2':(h.id==='spark'||h.id==='station')?'DGX OS (Ubuntu-based)':(!big&&sk<=1&&h.os==='any')?'Windows 11 Pro or Ubuntu 24.04 LTS':'Ubuntu Server 24.04 LTS',mac?'Managed with your usual Apple tools':win?'Fits Windows-managed fleets; WSL2 runs the Linux-only serving tools':'Long-term support release; NVIDIA drivers and CUDA are best supported here']);
+  rows.push(['Inference engine',mac?'Ollama or LM Studio (Apple MLX)':h.id==='strix'?'llama.cpp, via Ollama or LM Studio (Vulkan or ROCm)':!big?(win?'Ollama or LM Studio (native Windows)':'Ollama'):win?'vLLM in WSL2 or Docker; Ollama for simpler setups':'vLLM (SGLang as an alternative)',big&&!mac?'Continuous batching serves many people from each GPU; OpenAI-compatible API':'Simple model downloads and an OpenAI-compatible API']);
+  rows.push(['Deployment',win?(big?'Docker Desktop with the WSL2 backend, run as a service':'Native Windows install'):k8s?'Kubernetes with the NVIDIA GPU Operator':big?'Docker Compose':'Native install or Docker Desktop',k8s&&!win?'Rolling updates, failover and scaling across units':'Easy to back up, rebuild and update']);
+  rows.push(['User interface',+a.users===1?'Open WebUI, or AnythingLLM desktop':'Open WebUI','Chat, document collections, user groups and admin controls in the browser']);
+  if(a.integ.includes('sso'))rows.push(['Sign-in','OIDC to Entra ID or Okta, MFA enforced','Uses existing accounts and offboarding']);
+  rows.push(['Front door',big?'Caddy or nginx reverse proxy with TLS':'Built-in HTTPS or a reverse proxy','Encrypts traffic on the network']);
+  if(a.integ.includes('api')||a.integ.includes('audit')||+a.users>50)rows.push(['Model gateway','LiteLLM proxy','Per-user keys, quotas, usage logs and one API for every model']);
+  if(a.tasks.includes('rag')||a.integ.includes('files'))rows.push(['Document search',(+a.users>50||a.integ.includes('files'))?'Docling for parsing; BGE-M3 embeddings; Qdrant or PostgreSQL with pgvector':'Open WebUI’s built-in document store','Answers grounded in your own files, with citations']);
+  if(a.tasks.includes('speech'))rows.push(['Transcription','faster-whisper with Whisper large-v3','Local speech-to-text for meetings and interviews']);
+  if(a.tasks.includes('agent'))rows.push(['Tools for agents','MCP servers with read-only defaults','Gives models scoped access to systems; log every call']);
+  if(a.tasks.includes('ft'))rows.push(['Fine-tuning',h.cuda?'Unsloth or Axolotl (LoRA, QLoRA)':'MLX LoRA for small adapters','Adapts a model to your terminology and formats']);
+  if(big)rows.push(['Monitoring',h.cuda?'Prometheus and Grafana, NVIDIA DCGM exporter':'Prometheus and Grafana','GPU load, queue time and errors; tells you when to add capacity']);
+  if(a.integ.includes('audit'))rows.push(['Audit trail','Langfuse (self-hosted) plus gateway logs','Searchable record of prompts, answers and who asked']);
+  rows.push(['Backup','Nightly backup of configs, chat history and the vector store','Model files can be re-downloaded; your data cannot']);
+  return rows;
+}
+function checks(a,r){
+  const c=['Put it behind TLS and your organization’s sign-in','Turn off telemetry in every component','Publish an acceptable-use policy and train users before launch','Test models on your own tasks; keep a person accountable for decisions'];
+  if(['pii','phi','res'].includes(a.data))c.push('Encrypt disks (LUKS, BitLocker or FileVault)','Limit each document collection to the roles that need it','Set retention limits for chat history and logs');
+  if(a.data==='phi')c.push('Add the system to your HIPAA risk analysis; on-premises hosting avoids a cloud BAA, but the Security Rule still applies');
+  if(a.net==='ltd')c.push('Allow outbound traffic only to package and model registries, through the proxy');
+  if(a.net==='gap'||a.data==='res')c.push('Bring model weights in on approved media and verify the publisher’s SHA-256 checksums','Mirror container images and OS packages inside the network','Schedule a quarterly update window');
+  if(r.mk==='xl')c.push('Read model licences: GLM-5.3 adds a review for very large AI service companies');
+  else c.push('Prefer Apache 2.0 or MIT licensed models to keep procurement simple');
+  if(a.tasks.includes('agent'))c.push('Require human approval before agents write to any system');
+  if(a.uptime==='ha')c.push('Test failover each quarter by taking one unit offline');
+  return c;
+}
+function staff(a,r,p){
+  if(p.h.id==='hgx'||(a.uptime==='ha'&&p.u>1))return['1–2 FTE','platform, security and model updates',1.5];
+  if(p.h.site===2)return['about 0.5 FTE','server, updates, monitoring and user support',.5];
+  if(r.conc>4||p.u>1)return['0.1–0.25 FTE','updates, user accounts and monitoring',.175];
+  return['2–4 hours a month','updates and new models',.02];
+}
+const FTE=120000;
+function cloudCompare(a,r,p){
+  const seg=['ph','gov','fed'].includes(a.sector)?'gov':['np','edu'].includes(a.sector)?'np':'com';
+  const fed=a.sector==='fed',np=seg==='np';
+  const g=+a.growth,n0=+a.users;
+  const N=[n0,Math.round(n0*g**.5),Math.round(n0*g)];
+  const U={'0.03':8,'0.08':25,'0.15':120}[a.intensity];
+  const up=i=>1.05**i,use=i=>U*1.3**i,admin=n=>(n>50?.1:.02)*FTE;
+  const plans=[];
+  const add=(name,per,note,min=0)=>{const y=[0,1,2].map(i=>{const n=N[i];return per(i,n,Math.max(n,min))*12+admin(n)});plans.push({name,y,t:y[0]+y[1]+y[2],note})};
+  if(seg==='gov')add('OpenAI ChatGPT Enterprise',(i,n)=>i<2?n*use(i)*.5:n*(15*up(i)+use(i)),'OneGov 2.0: no seat fee and 50% off usage through Dec 2028 for federal, state, local, territorial and tribal agencies. Assumes list usage plus a $15 seat fee in 2029.');
+  else if(n0>=100){const seat=n=>n<1000?57.5:n<5000?51.5:44;add('OpenAI ChatGPT Enterprise',(i,n,s)=>s*seat(n)*up(i)*(np?.5:1),`Not published; reported at about $40–60 per seat depending on scale, 150-seat minimum, paid annually.${np?' Assumes a 50% nonprofit discount; up to 75% is offered.':''}`,150)}
+  if(n0<150)add('OpenAI ChatGPT Business',(i,n,s)=>s*(np?8:20)*up(i),np?'Nonprofit price for Standard seats: $8 per user a month, billed annually.':'$20 per user a month, billed annually.',2);
+  add('Anthropic Claude Enterprise',(i,n,s)=>s*(np?10:20)*up(i)+n*use(i)*(seg==='gov'&&i<2?.6:1),`${np?'Nonprofit seat about $10':'Seat $20'} a month plus usage at API rates, 20-seat minimum.${seg==='gov'?' OneGov: 40% off tokens through Jan 2029; assumed to end in 2029.':''} A BAA for PHI is available only on sales-assisted Enterprise.`,20);
+  add('Microsoft 365 Copilot',(i,n,s)=>s*(seg==='gov'?30:n>300?(np?25.5:30):21)*up(i),`${seg==='gov'?'Assumes the $30 list price; government cloud pricing comes through resellers.':'Copilot Business $21 for 10–300 seats; $30 above that'+(np?', with a 15% nonprofit discount.':'.')} Requires an eligible Microsoft 365 licence, which is not included.`,10);
+  if(np)add('Google Gemini (Workspace for Nonprofits)',(i,n)=>Math.max(0,n-2000)*30*up(i),'Gemini comes free for up to 2,000 users in Workspace for Nonprofits; any users beyond that are priced at $30. Assumes you use Google Workspace.');
+  else add('Google Gemini Enterprise',(i,n)=>n*30*up(i)*(fed&&i===0?10/12:1),fed?'OneGov: $0.47 per agency until Feb 2027, then per-user pricing (assumed $30).':'Gemini Enterprise starts at $30 per user a month.');
+  const [,,fn]=staff(a,r,p);
+  const pw=p.h.kw?p.h.kw*p.u*8760*.5*.15:0;
+  const run=pw+fn*FTE;
+  const loc={name:'Local: '+(p.u>1?p.u+' × ':'')+p.h.name,y:[p.cost+run,p.cost*.15+run,p.cost*.15+run],local:1};
+  loc.t=loc.y[0]+loc.y[1]+loc.y[2];
+  return {seg,N,U,plans,loc};
+}
+
+const out=$('#out');
+let last='';
+function render(){
+  const a=read();
+  try{localStorage.setItem('llmplan',JSON.stringify(a))}catch(e){}
+  const r=calc(a);const p=r.pick||r.over;
+  if(!p){out.innerHTML=`<div class="hero"><p class="lab">No single option fits</p><p class="name">Rethink the scope</p><p class="eg">Nothing in the catalog meets these answers.${a.os!=='any'?` Your operating system requirement (${{win:'Windows only',mac:'macOS only',linux:'Linux'}[a.os]}) rules out ${HW.filter(h=>(a.os==='win'&&h.os!=='any')||(a.os==='mac'&&h.os!=='mac')||(a.os==='linux'&&h.os==='mac')).length} of ${HW.length} systems${{win:', including every rack server, since those run Linux',mac:', including every NVIDIA system',linux:''}[a.os]}. Relaxing it opens more options.`:''} Try a less demanding model, slower answers, fewer simultaneous users, or a site with more power. Many organizations pair a small local system for sensitive work with a cloud service under a BAA or FedRAMP authorization for overflow.</p></div>`;last='';return}
+  const over=!r.pick;
+  const h=p.h,m=r.m;
+  const room=r.pick&&r.inB.find(o=>o.cost>p.cost*1.6&&o.h.id!==h.id);
+  const both=r.mk==='m'&&h.mem>=(m.mem+MOD.l.mem+r.aux+r.kv*r.conc/p.u)*1.15;
+  const speed=Math.min(p.single,250);
+  const why=[];
+  why.push(`About <b>${r.conc}</b> requests at once at peak (${Number(a.users).toLocaleString('en-US')} ${+a.users===1?'person':'people'} × usage × growth${a.tasks.includes('batch')?', plus batch jobs':''}).`);
+  why.push(`The model, its working memory for long inputs and supporting services need about <b>${r.mem} GB</b>${p.u>1?`, spread over ${p.u} units`:''}; this option has ${h.mem*p.u} GB.`);
+  why.push(`Estimated ${speed} tokens (word pieces) per second for one person; you asked for about ${r.spd}.`);
+  if(a.uptime==='ha')why.push('Two or more units so one can fail or be updated while the other serves.');
+  why.push(esc(h.note));
+  const notes=[];
+  if(over)notes.push(`This is the least expensive option that meets your needs, at ${money(p.cost)}: over your budget. To stay within budget, accept slower answers, fewer simultaneous users or a lighter model.`);
+  if(r.down)notes.push(`Your budget, site${a.os!=='any'?' or operating system requirement':''} cannot run ${MOD[r.want].name}-class models, so this plan uses ${m.name}. ${a.os!=='any'?'Relaxing the operating system requirement, raising':'Raising'} the budget or moving to a data center would allow the larger model.`);
+  if(r.bump)notes.push('Coding and agent work need a stronger model than “good enough”, so the plan steps up one level.');
+  p.soft.forEach(s=>notes.push(esc(s)+'.'));
+  if(r.pick&&p.cost>30000)notes.push(`Consider a 4–6 week pilot on ${{win:'a single RTX 5090 workstation',mac:'a Mac Studio',linux:'a DGX Spark',any:'a DGX Spark or Mac Studio'}[a.os]} before buying, to confirm use cases and model choice.`);
+  if(h.id==='macultra')notes.push('Check delivery times; configured units have had backorders of several months.');
+
+  const models=[[`${m.name}${m.alt?` <small>(or ${m.alt})</small>`:''}`,`${m.role}. ${m.fit}. ${m.lic}.`]];
+  if(both)models.push(['gpt-oss-120b','Room to also run this for harder reasoning tasks. Apache 2.0.']);
+  if(a.tasks.includes('vision')&&r.mk!=='m')models.push([r.mk==='xl'?'DeepSeek V4.1 Flash':'Gemma 4 31B',r.mk==='xl'?'Accepts images; use it for scans and charts.':'Reads images, scanned forms and charts. Apache 2.0.']);
+  if(a.lang==='multi')models.push(['Language coverage','Qwen models are a strong choice for multilingual work; test your languages in the pilot.']);
+  if(a.tasks.includes('rag')||a.integ.includes('files'))models.push(['BGE-M3 plus a reranker','Turns documents into searchable vectors; small, runs beside the main model.']);
+  if(a.tasks.includes('speech'))models.push(['Whisper large-v3','Open speech-to-text model.']);
+
+  const st=stack(a,r,p);
+  const lay=[
+    ['People',[`${Number(a.users).toLocaleString('en-US')} ${+a.users===1?'user':'users'}`,'Browser',a.integ.includes('api')?'Other apps via API':null,a.integ.includes('sso')?'Single sign-on':null]],
+    ['Access',[st.find(x=>x[0]==='Front door')[1],a.integ.includes('sso')?'Entra ID / Okta (OIDC)':'Local accounts']],
+    ['Applications',['Open WebUI',(a.tasks.includes('rag')||a.integ.includes('files'))?'Document search':null,a.tasks.includes('agent')?'Agents + MCP tools':null,a.tasks.includes('speech')?'Transcription':null,a.tasks.includes('batch')?'Batch jobs':null,a.integ.includes('files')?'File share connector':null,a.integ.includes('sys')?'System connectors':null]],
+    ['Model serving',[st.find(x=>x[0]==='Model gateway')?'LiteLLM gateway':null,st.find(x=>x[0]==='Inference engine')[1],m.name,both?'gpt-oss-120b':null]],
+    ['Hardware',[`<span class="hw">${p.u>1?p.u+' × ':''}${esc(h.name)}</span>`]],
+    ['Operations',[st.find(x=>x[0]==='Monitoring')?'Monitoring':null,a.integ.includes('audit')?'Audit trail':null,'Backups',a.net==='gap'?'Offline update mirror':null]]
+  ];
+  const mx=Math.log10(500000),mn=Math.log10(2500);
+  const sorted=[...r.opts].sort((x,y)=>(y.fits-x.fits)||(x.cost-y.cost));
+  const [fte,fteWhat]=staff(a,r,p);
+  const cc=cloudCompare(a,r,p);
+  const all=[cc.loc,...cc.plans].sort((x,y)=>x.t-y.t);
+  const cmax=Math.max(...all.map(x=>x.t));
+  const cheaper=cc.plans.filter(x=>x.t<cc.loc.t).length;
+  const segName={gov:'government',np:'nonprofit',com:'standard commercial'}[cc.seg];
+  const lo=Math.min(...cc.plans.map(x=>x.t)),hi=Math.max(...cc.plans.map(x=>x.t));
+  const best=cc.plans.find(x=>x.t===lo);
+  const lead=cheaper===0?`Running locally is the least expensive option over three years, at about ${money(cc.loc.t)}, compared with ${money(lo)}–${money(hi)} for cloud subscriptions.`:cheaper===cc.plans.length?`At your size, every cloud subscription costs less than running locally over three years (${money(lo)}–${money(hi)} vs ${money(cc.loc.t)}). Local makes sense here mainly for data control, offline use or unlimited usage.`:`${cheaper} of ${cc.plans.length} cloud options cost less than running locally over three years. The cheapest, ${best.name}, comes to about ${money(lo)}; local comes to about ${money(cc.loc.t)}.`;
+  const cnotes=[];
+  if(a.data==='res'||a.net==='gap')cnotes.push('Cloud services cannot meet an air-gap requirement. These figures are shown only for comparison.');
+  if(a.data==='phi')cnotes.push('For PHI, every cloud option needs a signed business associate agreement (BAA) and a review of where data is processed.');
+  const pw=h.kw?h.kw*p.u*8760*.5*.15:null;
+  const road=[
+    ['Pilot','Weeks 1–6',`Set up ${p.cost>30000?'a small test box or the first unit':'the system'} for 10–20 champions and two or three use cases. Measure answer quality and time saved.`],
+    ['Harden','Weeks 4–10',`Connect ${a.integ.includes('sso')?'single sign-on, ':''}logging and backups. Finish the ${a.data==='phi'?'HIPAA risk analysis':'security review'} and the acceptable-use policy.`],
+    ['Launch','Months 3–4','Train staff, publish a library of tested prompts and use cases, and open a support channel.'],
+    ['Scale','Ongoing','Watch GPU load and queue time. Add a unit when peak load stays above about 70%, and review new open models twice a year.']
+  ];
+  last=[`Local LLM plan`,`Hardware: ${p.u>1?p.u+' × ':''}${h.name} (${h.pt}${p.u>1?' each':''})`,`Examples: ${h.eg}`,`Main model: ${m.name}${m.alt?' (or '+m.alt+')':''}`,`Peak simultaneous requests: ~${r.conc}; memory needed: ~${r.mem} GB; est. speed per user: ~${speed} tokens/s`,`Estimated hardware cost: ${money(p.cost)}${over?' (over budget)':''}`,``,`Software stack:`,...st.map(x=>`- ${x[0]}: ${x[1]}`),``,`Security checklist:`,...checks(a,r).map(x=>`- ${x}`),``,`Staffing: ${fte} (${fteWhat})`,``,`Three-year cost, 2027–2029 (${segName} pricing):`,...all.map(x=>`- ${x.name}: ${money(x.t)} (${x.y.map(money).join(' / ')})`),`Estimates only; confirm with a pilot and vendor quotes.`].join('\n');
+
+  out.innerHTML=`
+  <div class="hero">
+    <p class="lab">${over?'Closest fit (over budget)':'Recommended hardware'}</p>
+    <p class="name">${p.u>1?p.u+' × ':''}${esc(h.name)}</p>
+    <p class="eg">${esc(h.eg)}</p>
+    <div class="kpis">
+      <div class="kpi"><b>${money(p.cost)}</b><span>Hardware, ${esc(h.pt)}${p.u>1?' each':''}</span></div>
+      <div class="kpi"><b>${r.conc}</b><span>Requests at once, peak</span></div>
+      <div class="kpi"><b>${r.mem} GB</b><span>Memory needed</span></div>
+      <div class="kpi"><b>~${speed}</b><span>Tokens per second per user (est.)</span></div>
+    </div>
+  </div>
+  ${notes.length?`<div class="note">${notes.join(' ')}</div>`:''}
+  <ul class="why">${why.map(x=>`<li>${x}</li>`).join('')}</ul>
+
+  <div class="blk"><h2>Models to run</h2>
+    <table class="stack"><thead><tr><th>Model</th><th>Why</th></tr></thead><tbody>${models.map(x=>`<tr><td><b>${x[0]}</b></td><td>${x[1]}</td></tr>`).join('')}</tbody></table>
+  </div>
+
+  <div class="blk"><h2>How it fits together</h2>
+    ${lay.map(([n,c])=>`<div class="layer"><b>${n}</b><div class="chips">${c.filter(Boolean).map(x=>x.startsWith('<span')?x:`<span>${esc(x)}</span>`).join('')}</div></div>`).join('')}
+  </div>
+
+  <div class="blk"><h2>Software stack</h2>
+    <table class="stack"><thead><tr><th>Layer</th><th>Use</th><th>Why</th></tr></thead><tbody>${st.map(x=>`<tr><td>${x[0]}</td><td><b>${esc(x[1])}</b></td><td>${x[2]}</td></tr>`).join('')}</tbody></table>
+  </div>
+
+  <div class="blk"><h2>Every option, by price</h2>
+    <div class="opts">${sorted.map(o=>{const rec=o===p;const w=Math.max(4,Math.min(100,(Math.log10(o.cost)-mn)/(mx-mn)*100));
+      const s=rec?(over?'Closest fit, over budget':'Recommended'):o.fits?(o.cost>+a.budget?'Fits, over budget':(o.soft.length?'Fits, with caveats: '+o.soft.join('; ').toLowerCase():'Also fits')):o.why.join('; ');
+      return `<div class="orow${rec?' rec':''}${o.fits?'':' bad'}"><div class="nm">${o.u>1?o.u+' × ':''}${esc(o.h.name)}</div><div><div class="pb"><i style="width:${w}%"></i></div><small>${money(o.cost)}</small></div><div class="st">${esc(s)}</div></div>`}).join('')}</div>
+  </div>
+
+  <div class="blk"><h2>What it costs to run</h2>
+    <div class="money">
+      <div class="kpi"><b>${money(p.cost)}</b><span>One-time hardware</span></div>
+      <div class="kpi"><b>${pw?money(pw):'Ask vendor'}</b><span>Electricity per year${pw?` (est., ${h.kwe?'about ':''}${(h.kw*p.u).toFixed(h.kw<1?2:1)} kW peak, half load, $0.15/kWh)`:''}</span></div>
+      <div class="kpi"><b>${money(p.cost*.15)}+</b><span>Support and spares per year (rule of thumb: 15–20%)</span></div>
+      <div class="kpi"><b>${fte}</b><span>Staff time: ${fteWhat}</span></div>
+    </div>
+  </div>
+
+  <div class="blk" id="cloud"><h2>Local vs cloud over three years</h2>
+    <p class="lead">${lead}</p>
+    ${cnotes.length?`<div class="note">${cnotes.join(' ')}</div>`:''}
+    <div class="cbars">${all.map(x=>`<div class="cb${x.local?' loc':''}"><div class="nm">${esc(x.name)}</div><div class="pb"><i style="width:${Math.max(2,x.t/cmax*100)}%"></i></div><b>${money(x.t)}</b></div>`).join('')}</div>
+    <div class="scroll"><table class="stack yr"><thead><tr><th>Option</th><th>2027</th><th>2028</th><th>2029</th><th>3-year total</th></tr></thead><tbody>${all.map(x=>`<tr${x.local?' class="loc"':''}><td>${esc(x.name)}</td>${x.y.map(v=>`<td>${money(v)}</td>`).join('')}<td><b>${money(x.t)}</b></td></tr>`).join('')}</tbody></table></div>
+    <h3 class="sub">What each price assumes (${segName} pricing)</h3>
+    <ul class="why">${cc.plans.map(x=>`<li><b>${esc(x.name)}:</b> ${esc(x.note)}</li>`).join('')}<li><b>Local:</b> hardware in 2027, then 15% a year for support and spares, plus electricity and staff time (${fte}).</li></ul>
+    <h3 class="sub">How costs change through 2029</h3>
+    <ul class="why">
+      <li>Users grow from ${cc.N[0].toLocaleString('en-US')} to ${cc.N[1].toLocaleString('en-US')} to ${cc.N[2].toLocaleString('en-US')}, following your growth answer.</li>
+      <li>Usage-billed plans start at about $${cc.U} per user a month at list price for your usage level, rising 30% a year. Vendors are moving from flat seats to seat-plus-usage billing, people use AI more once it becomes routine, and per-token prices are not reliably falling.</li>
+      <li>Seat prices rise 5% a year. Government and promotional discounts end on their published dates, so ${cc.seg==='gov'?'2029 shows the jump when OneGov token discounts expire':'nonprofit discounts are assumed to continue, though vendors can change them'}.</li>
+      <li>Each cloud option includes ${+cc.N[0]>50?'0.1':'0.02'} FTE of admin time. Staff time is costed at $${FTE.toLocaleString('en-US')} per FTE, fully loaded, for both local and cloud. All figures exclude tax, implementation and training.</li>
+      <li>Flat-seat plans (ChatGPT Business, Copilot, Gemini) look cheaper, but they cap or slow down heavy use and offer a narrower choice of models. Heavy users may need premium tiers.</li>
+      <li>Local capacity is fixed: usage costs nothing extra until you outgrow the hardware. Cloud bills rise with use.</li>
+    </ul>
+  </div>
+
+  <div class="blk"><h2>Security and governance checklist</h2>
+    <ul class="chk">${checks(a,r).map(x=>`<li>${x}</li>`).join('')}</ul>
+  </div>
+
+  <div class="blk"><h2>Rollout plan</h2>
+    <div class="road">${road.map(x=>`<div><h3>${x[0]}</h3><small>${x[1]}</small><p>${x[2]}</p></div>`).join('')}</div>
+    <button type="button" class="btn copy" id="copy">Copy this plan as text</button>
+  </div>
+
+  <div class="blk foot"><h2>How these numbers are made</h2>
+    <p>Peak requests = users × how heavily they use it × growth. Memory = model weights at 4-bit + working memory per request for your input length + supporting services, plus 15%. Speed is estimated from each machine’s memory bandwidth, calibrated to published benchmarks; multi-user capacity assumes batching on NVIDIA GPUs. Prices are October–December 2026 street or list prices and change often: get quotes, and confirm with a pilot.</p>
+    <ul>
+      <li><a href="https://millionminer.com/news/best-local-ai-machines">Million Miner: best local AI machines, Oct 2026</a> (prices, memory, measured speeds)</li>
+      <li><a href="https://vrlatech.com/how-much-does-an-ai-server-cost-2026/">VRLA Tech: AI server cost in 2026</a> (workstation and server prices)</li>
+      <li><a href="https://www.amcompute.com/managedgpus/rtx-pro-6000">AM Compute: RTX PRO 6000 servers</a> (8-GPU server ballpark)</li>
+      <li><a href="https://www.supermicro.com/en/products/supercluster/srs-48uac-rtxpro?mlg=0">Supermicro: RTX PRO 6000 server specs</a> (9.1 kW full load)</li>
+      <li><a href="https://www.storagereview.com/best/desktops-local-ai">StorageReview: best desktops for local AI</a> (tested systems)</li>
+      <li><a href="https://www.taskade.com/blog/open-source-llms">Taskade: best open-source LLMs, Oct 2026</a> (model sizes and licences)</li>
+      <li><a href="https://wccftech.com/nvidia-rtx-pro-6000-matches-four-rtx-5090s-on-230b-ai-model-draws-quarter-power/">Wccftech: RTX PRO 6000 vs RTX 5090 vs DGX Spark</a> (power draw)</li>
+      <li><a href="https://www.gsa.gov/node/164959">GSA OneGov: available AI solutions and pricing</a> (government token discounts and end dates)</li>
+      <li><a href="https://openai.com/index/expanding-ai-access-us-government/">OpenAI: AI access for federal, state, local and tribal governments</a></li>
+      <li><a href="https://help.openai.com/en/articles/9359041-chatgpt-for-nonprofits">OpenAI: ChatGPT for nonprofits</a></li>
+      <li><a href="https://www.cloudzero.com/blog/chatgpt-enterprise-pricing/">CloudZero: ChatGPT Enterprise pricing</a> (reported seat prices by scale)</li>
+      <li><a href="https://support.claude.com/en/articles/11526368-how-am-i-billed-for-my-Enterprise-plan">Anthropic: how Enterprise billing works</a></li>
+      <li><a href="https://claude.com/resources/tutorials/getting-started-with-claude-for-nonprofits">Anthropic: Claude for nonprofits pricing</a></li>
+      <li><a href="https://tldv.io/blog/claude-enterprise-pricing/">tl;dv: Claude Enterprise cost estimates</a> (seat price and usage per user)</li>
+      <li><a href="https://www.computerworld.com/?p=1629974">Computerworld: Microsoft 365 Copilot 2026 tiers</a></li>
+      <li><a href="https://www.microsoft.com/microsoft-365/nonprofit/plans-and-pricing">Microsoft: nonprofit plans and pricing</a></li>
+      <li><a href="https://support.google.com/nonprofits/answer/16345471?hl=en">Google: AI features in Workspace for Nonprofits</a></li>
+      <li><a href="https://www.eweek.com/news/google-gemini-enterprise-pay-as-you-go-pricing/">eWeek: Gemini Enterprise pricing</a></li>
+      <li><a href="https://www.cio.com/article/4184688/it-hurtles-toward-the-great-enterprise-pricing-reset.html">CIO: the shift to usage-based pricing</a> (Gartner forecast)</li>
+    </ul>
+  </div>`;
+  $('#copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(last);e.target.textContent='Copied'}catch(err){e.target.textContent='Copy blocked; select the text instead'}setTimeout(()=>e.target.textContent='Copy this plan as text',2000)});
+}
+
+function preset(k){setA(P[k]);document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===k));$('#mark').textContent='Example answers are loaded. Change any of them.';render()}
+document.querySelectorAll('#presets button').forEach(b=>b.addEventListener('click',()=>preset(b.dataset.p)));
+f.addEventListener('change',()=>{document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed','false'));$('#mark').textContent='Your answers are saved in this browser.';render()});
+$('#steps').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(+b.dataset.s)});
+$('#back').addEventListener('click',()=>go(step-1));
+$('#next').addEventListener('click',()=>{if(step===G.length-1)out.scrollIntoView({behavior:'smooth'});else go(step+1)});
+
+let saved=null;try{saved=JSON.parse(localStorage.getItem('llmplan'))}catch(e){}
+if(saved&&Q.every(q=>q.id in saved)){setA(saved);document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed','false'));$('#mark').textContent='Your answers are saved in this browser.'}
+else setA(P.agency);
+go(0);render();
+}
+</script>
+</body>
+</html>
