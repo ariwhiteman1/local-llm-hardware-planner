@@ -2,9 +2,9 @@
 
 A standalone, browser-based tool for comparing local open-weight language models with cloud AI services and producing a preliminary hardware, software, security, and rollout plan.
 
-### Locally
+### Run locally
 
-Open `index.html` directly in a modern desktop browser. No build process, package installation, or server is required.
+Open `index.html` directly in a modern desktop browser. No build process or package installation is required.
 
 For development or testing, you can also serve the directory with a local static server:
 
@@ -13,6 +13,10 @@ python3 -m http.server 8000
 ```
 
 Then visit `http://localhost:8000`.
+
+### Host on GitHub Pages
+
+The site deploys automatically from the `main` branch using GitHub Actions. In the repository, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. The first deployment starts after the workflow is pushed to GitHub; subsequent pushes to `main` publish automatically. The site URL appears on the same Pages settings screen when deployment completes.
 
 ## What it does
 
